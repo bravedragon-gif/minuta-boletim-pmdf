@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.document-sheet {
+  font-family: 'Times New Roman', Georgia, Cambria, serif;
+  color: #111827;
+  line-height: 1.55;
+}
+
+.document-sheet p {
+  text-align: justify;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body * {
+    visibility: hidden;
+  }
+  #printable-minuta,
+  #printable-minuta * {
+    visibility: visible;
+  }
+  #printable-minuta {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
