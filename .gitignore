@@ -9,6 +9,7 @@ dist
 dist-ssr
 *.local
 *.tsbuildinfo
+.netlify
 
 # Environment variables
 .env
