@@ -82,6 +82,9 @@ export default function App() {
   const [personnelTruncated, setPersonnelTruncated] = useState(false);
   const [loadingPersonnel, setLoadingPersonnel] = useState(false);
   const [personnelLoadError, setPersonnelLoadError] = useState<string | null>(null);
+  const [personnelAccessWarning, setPersonnelAccessWarning] = useState<string | null>(
+    null
+  );
 
   const activeMinuta = useMemo(() => {
     return minutas.find((m) => m.id === activeMinutaId) ?? minutas[0];
@@ -139,20 +142,25 @@ export default function App() {
       if (!supabase) return;
       setLoadingPersonnel(true);
       setPersonnelLoadError(null);
+      setPersonnelAccessWarning(null);
       try {
         const result = await fetchAllPersonnel();
         setPersonnelRecords(result.records);
         setPersonnelColumns(result.detectedColumns);
         setPersonnelTruncated(result.truncated);
+        setPersonnelAccessWarning(result.accessWarning);
         if (notifySuccess) {
           showToast(
-            `Efetivo atualizado: ${result.records.length} policiais disponíveis.`
+            result.accessWarning
+              ? 'Efetivo carregado com restrição de permissão (clique em Efetivo para detalhes).'
+              : `Efetivo atualizado: ${result.records.length} policiais disponíveis.`
           );
         }
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Erro ao carregar efetivo.';
         setPersonnelLoadError(message);
+        setPersonnelAccessWarning(null);
         setPersonnelRecords([]);
       } finally {
         setLoadingPersonnel(false);
@@ -606,6 +614,7 @@ export default function App() {
               personnelTruncated={personnelTruncated}
               isSupabaseConnected={true}
               loadingPersonnel={loadingPersonnel}
+              personnelAccessWarning={personnelAccessWarning}
               onOpenAuthModal={() => setEfetivoModalOpen(true)}
               onNotify={showToast}
             />
@@ -641,6 +650,7 @@ export default function App() {
         recordsCount={personnelRecords.length}
         loadingRecords={loadingPersonnel}
         loadError={personnelLoadError}
+        accessWarning={personnelAccessWarning}
         detectedColumns={personnelColumns}
         onRefreshRecords={() => loadPersonnelData(true)}
         onLogout={handleLogout}

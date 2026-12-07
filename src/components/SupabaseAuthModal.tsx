@@ -17,6 +17,7 @@ interface SupabaseAuthModalProps {
   recordsCount: number;
   loadingRecords: boolean;
   loadError: string | null;
+  accessWarning: string | null;
   detectedColumns: DetectedColumns | null;
   onRefreshRecords: () => Promise<void>;
   onLogout: () => Promise<void>;
@@ -29,6 +30,7 @@ export function SupabaseAuthModal({
   recordsCount,
   loadingRecords,
   loadError,
+  accessWarning,
   detectedColumns,
   onRefreshRecords,
   onLogout,
@@ -103,6 +105,16 @@ export function SupabaseAuthModal({
                   Erro ao ler tabela {PERSONNEL_TABLE}:
                 </div>
                 <div className="mt-0.5">{loadError}</div>
+              </div>
+            </div>
+          )}
+
+          {accessWarning && (
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <div>
+                <div className="font-semibold">Atenção sobre acesso ao efetivo:</div>
+                <div className="mt-0.5 leading-relaxed">{accessWarning}</div>
               </div>
             </div>
           )}

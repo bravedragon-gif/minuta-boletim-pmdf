@@ -74,6 +74,7 @@ interface FormWizardProps {
   personnelTruncated: boolean;
   isSupabaseConnected: boolean;
   loadingPersonnel: boolean;
+  personnelAccessWarning: string | null;
   onOpenAuthModal: () => void;
   onNotify: (msg: string) => void;
 }
@@ -335,6 +336,7 @@ export function FormWizard({
   personnelTruncated,
   isSupabaseConnected,
   loadingPersonnel,
+  personnelAccessWarning,
   onOpenAuthModal,
   onNotify,
 }: FormWizardProps) {
@@ -1163,6 +1165,7 @@ export function FormWizard({
                     truncated={personnelTruncated}
                     isConnected={isSupabaseConnected}
                     loadingRecords={loadingPersonnel}
+                    accessWarning={personnelAccessWarning}
                     onOpenAuthModal={onOpenAuthModal}
                   />
                 </div>

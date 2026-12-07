@@ -1,4 +1,4 @@
-import { Database, Loader2, Search, UserCheck } from 'lucide-react';
+import { AlertCircle, Database, Loader2, Search, UserCheck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   filterPersonnelLocally,
@@ -17,6 +17,7 @@ interface PersonnelAutocompleteProps {
   truncated: boolean;
   isConnected: boolean;
   loadingRecords: boolean;
+  accessWarning?: string | null;
   onOpenAuthModal?: () => void;
   variant?: 'light' | 'dark' | 'spotlight';
   mode?: 'name' | 'matricula';
@@ -35,6 +36,7 @@ export function PersonnelAutocomplete({
   truncated,
   isConnected,
   loadingRecords,
+  accessWarning,
   onOpenAuthModal,
   variant = 'light',
   mode = 'name',
@@ -195,10 +197,21 @@ export function PersonnelAutocomplete({
       {/* Helper status line */}
       {showHelper &&
         (isConnected ? (
-          <p className="mt-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-            <UserCheck className="w-3.5 h-3.5 shrink-0" />
-            Busca ativa ({records.length} policiais) — pesquise por nome, nome de guerra ou matrícula.
-          </p>
+          accessWarning ? (
+            <button
+              type="button"
+              onClick={onOpenAuthModal}
+              className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-300 hover:underline flex items-start gap-1 font-medium text-left"
+            >
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              <span>{accessWarning}</span>
+            </button>
+          ) : (
+            <p className="mt-1.5 text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              Busca ativa ({records.length} policiais) — pesquise por nome, nome de guerra ou matrícula.
+            </p>
+          )
         ) : onOpenAuthModal ? (
           <button
             type="button"

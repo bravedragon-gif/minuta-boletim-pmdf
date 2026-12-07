@@ -44,6 +44,8 @@ export interface PersonnelLoadResult {
   records: PersonnelRecord[];
   detectedColumns: DetectedColumns;
   truncated: boolean;
+  source: 'rpc' | 'table';
+  accessWarning: string | null;
 }
 
 const NAME_CANDIDATES = [
@@ -245,22 +247,13 @@ function mapRowToPersonnel(
 }
 
 const MAX_CACHE_ROWS = 3000;
+const DIRECTORY_RPC_NAME = 'get_minuta_personnel_directory';
 
-export async function fetchAllPersonnel(): Promise<PersonnelLoadResult> {
-  if (!supabase) {
-    throw new Error('Supabase não configurado no arquivo .env.');
-  }
-
-  const { data, error } = await supabase
-    .from(PERSONNEL_TABLE)
-    .select('*')
-    .limit(MAX_CACHE_ROWS);
-
-  if (error) {
-    throw new Error(error.message || 'Erro ao consultar a tabela personnel.');
-  }
-
-  const rows = (data ?? []) as Record<string, unknown>[];
+function buildLoadResultFromRows(
+  rows: Record<string, unknown>[],
+  source: 'rpc' | 'table',
+  accessWarning: string | null
+): PersonnelLoadResult {
   if (rows.length === 0) {
     return {
       records: [],
@@ -274,6 +267,8 @@ export async function fetchAllPersonnel(): Promise<PersonnelLoadResult> {
         allColumns: [],
       },
       truncated: false,
+      source,
+      accessWarning,
     };
   }
 
@@ -292,8 +287,66 @@ export async function fetchAllPersonnel(): Promise<PersonnelLoadResult> {
   return {
     records,
     detectedColumns,
-    truncated: rows.length >= MAX_CACHE_ROWS,
+    truncated: source === 'table' && rows.length >= MAX_CACHE_ROWS,
+    source,
+    accessWarning,
   };
+}
+
+export async function fetchAllPersonnel(): Promise<PersonnelLoadResult> {
+  if (!supabase) {
+    throw new Error('Supabase não configurado no arquivo .env.');
+  }
+
+  // 1. Verifica se a conta exige troca de senha temporária no SecAdmin
+  let accessState: string | null = null;
+  try {
+    const stateRes = await supabase.rpc('current_access_state');
+    if (!stateRes.error && typeof stateRes.data === 'string') {
+      accessState = stateRes.data;
+    }
+  } catch {
+    // RPC opcional
+  }
+
+  if (accessState === 'PASSWORD_REQUIRED') {
+    return buildLoadResultFromRows(
+      [],
+      'rpc',
+      'Sua conta está com troca de senha obrigatória pendente no sistema Seção Administrativa. Altere sua senha lá e faça login novamente para consultar o efetivo.'
+    );
+  }
+
+  // 2. Tenta primeiro a RPC segura de diretório (funciona para qualquer usuário ativo sem relaxar RLS)
+  const rpcRes = await supabase.rpc(DIRECTORY_RPC_NAME);
+  if (!rpcRes.error && Array.isArray(rpcRes.data)) {
+    const rpcRows = rpcRes.data as Record<string, unknown>[];
+    const warning =
+      rpcRows.length === 0
+        ? 'Nenhum policial retornado pela consulta de efetivo. Verifique se sua conta está ativa no Seção Administrativa.'
+        : null;
+    return buildLoadResultFromRows(rpcRows, 'rpc', warning);
+  }
+
+  // 3. Fallback automático para leitura direta da tabela personnel (respeitando RLS atual)
+  const { data, error } = await supabase
+    .from(PERSONNEL_TABLE)
+    .select('*')
+    .limit(MAX_CACHE_ROWS);
+
+  if (error) {
+    throw new Error(error.message || 'Erro ao consultar a tabela personnel.');
+  }
+
+  const rows = (data ?? []) as Record<string, unknown>[];
+  let warning: string | null = null;
+
+  if (rows.length <= 1) {
+    warning =
+      'Seu perfil atual no Seção Administrativa só possui acesso ao próprio registro pela política RLS da tabela personnel. Para consultar outros policiais, solicite ao administrador executar a função SQL get_minuta_personnel_directory no Supabase (ou liberar permissão personnel.read).';
+  }
+
+  return buildLoadResultFromRows(rows, 'table', warning);
 }
 
 export function filterPersonnelLocally(
