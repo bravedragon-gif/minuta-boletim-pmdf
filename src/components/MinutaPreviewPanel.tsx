@@ -8,6 +8,7 @@ import {
   FileCode2,
   FileSpreadsheet,
   FileText,
+  Link2,
   ListChecks,
   Loader2,
   Pencil,
@@ -28,15 +29,45 @@ import {
 import { downloadMinutaDocx } from '../utils/docxExporter';
 import { buildIdentificacaoMilitar } from '../utils/formatters';
 import {
+  extractSeiLinksFromFormValues,
+  renderTextToHtmlWithLinks,
+  tokenizeTextWithSeiLinks,
+  type SeiDocLink,
+} from '../utils/seiLinks';
+import {
+  assembleActHtml,
+  assembleGroupHtml,
   assembleGroupPlainText,
   assembleMinutaHtml,
   assembleMinutaPlainText,
   assembleMinutaStructure,
+  assembleParteHtml,
   assemblePartePlainText,
   getItemEffectiveText,
   type AssembledParte,
   type GroupedTitleBlock,
 } from '../utils/textGenerators';
+
+function renderParagraphWithLinks(text: string, links: SeiDocLink[]) {
+  const segments = tokenizeTextWithSeiLinks(text, links);
+  return segments.map((seg, idx) => {
+    if (seg.type === 'link') {
+      return (
+        <a
+          key={idx}
+          href={seg.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-700 underline decoration-blue-600/80 hover:text-blue-900"
+          title={`Abrir documento SEI ${seg.label} em nova aba`}
+        >
+          {seg.label}
+        </a>
+      );
+    }
+    return <span key={idx}>{seg.value}</span>;
+  });
+}
 
 interface MinutaPreviewPanelProps {
   metadata: MinutaMetadata;
@@ -134,30 +165,42 @@ export function MinutaPreviewPanel({
     .filter(Boolean)
     .join(' - ');
 
+  const allItemLinks = useMemo(
+    () => items.flatMap((item) => extractSeiLinksFromFormValues(item.formValues)),
+    [items]
+  );
+
+  const buildCustomFullHtml = () =>
+    `<div>${effectiveFullText
+      .split(/\n\s*\n/)
+      .map(
+        (p) =>
+          `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;text-align:justify;margin:0 0 8pt 0;">${renderTextToHtmlWithLinks(p, allItemLinks)}</p>`
+      )
+      .join('')}</div>`;
+
   const handleCopyPlain = async () => {
-    const ok = await copyPlainText(effectiveFullText);
+    const ok =
+      allItemLinks.length > 0
+        ? await copyRichHtml(
+            customFullText !== null ? buildCustomFullHtml() : fullHtml,
+            effectiveFullText
+          )
+        : await copyPlainText(effectiveFullText);
     if (ok) {
       setCopiedPlain(true);
-      onNotify('Minuta completa copiada (texto pronto para colar)!');
+      onNotify(
+        allItemLinks.length > 0
+          ? 'Minuta completa copiada (com hiperlinks SEI preservados)!'
+          : 'Minuta completa copiada (texto pronto para colar)!'
+      );
       setTimeout(() => setCopiedPlain(false), 2200);
     }
   };
 
   const handleCopyRich = async () => {
     const htmlToCopy =
-      customFullText !== null
-        ? `<div>${customFullText
-            .split(/\n\s*\n/)
-            .map(
-              (p) =>
-                `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;text-align:justify;margin:0 0 8pt 0;">${p
-                  .replace(/&/g, '&amp;')
-                  .replace(/</g, '&lt;')
-                  .replace(/>/g, '&gt;')
-                  .replace(/\n/g, '<br/>')}</p>`
-            )
-            .join('')}</div>`
-        : fullHtml;
+      customFullText !== null ? buildCustomFullHtml() : fullHtml;
 
     const ok = await copyRichHtml(htmlToCopy, effectiveFullText);
     if (ok) {
@@ -191,17 +234,37 @@ export function MinutaPreviewPanel({
   };
 
   const handleCopySingleItem = async (item: PublicacaoItem) => {
-    const ok = await copyPlainText(getItemEffectiveText(item));
+    const text = getItemEffectiveText(item);
+    const links = extractSeiLinksFromFormValues(item.formValues);
+    const ok =
+      links.length > 0
+        ? await copyRichHtml(assembleActHtml(text, links), text)
+        : await copyPlainText(text);
     if (ok) {
       setCopiedItemId(item.id);
-      onNotify('Texto do ato copiado!');
+      onNotify(
+        links.length > 0
+          ? 'Texto do ato copiado com hiperlinks SEI!'
+          : 'Texto do ato copiado!'
+      );
       setTimeout(() => setCopiedItemId(null), 1800);
     }
   };
 
   const handleCopyParte = async (parte: AssembledParte) => {
     const text = assemblePartePlainText(parte);
-    const ok = await copyPlainText(text);
+    const hasLinks = parte.subsections.some((sub) =>
+      sub.categories.some((cat) =>
+        cat.groups.some((g) =>
+          g.items.some(
+            (it) => extractSeiLinksFromFormValues(it.formValues).length > 0
+          )
+        )
+      )
+    );
+    const ok = hasLinks
+      ? await copyRichHtml(assembleParteHtml(parte), text)
+      : await copyPlainText(text);
     if (ok) {
       const key = `parte-${parte.numero}`;
       setCopiedBlockKey(key);
@@ -212,7 +275,12 @@ export function MinutaPreviewPanel({
 
   const handleCopyGroup = async (key: string, group: GroupedTitleBlock) => {
     const text = assembleGroupPlainText(group);
-    const ok = await copyPlainText(text);
+    const hasLinks = group.items.some(
+      (it) => extractSeiLinksFromFormValues(it.formValues).length > 0
+    );
+    const ok = hasLinks
+      ? await copyRichHtml(assembleGroupHtml(group), text)
+      : await copyPlainText(text);
     if (ok) {
       setCopiedBlockKey(key);
       onNotify(
@@ -290,13 +358,36 @@ export function MinutaPreviewPanel({
           <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
-              onClick={handleCopyPlain}
+              onClick={handleCopyRich}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-colors ${
-                copiedPlain
+                copiedRich
                   ? 'bg-emerald-600 text-white'
                   : 'bg-indigo-600 hover:bg-indigo-700 text-white'
               }`}
-              title="Copiar texto completo da Minuta"
+              title="Copia preservando fonte Times New Roman, parágrafos justificados e hiperlinks SEI para colar no SEI ou Microsoft Word"
+            >
+              {copiedRich ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  Copiado!
+                </>
+              ) : (
+                <>
+                  <FileCode2 className="w-3.5 h-3.5" />
+                  Copiar p/ Word/SEI
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyPlain}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                copiedPlain
+                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
+                  : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+              }`}
+              title="Copiar minuta completa"
             >
               {copiedPlain ? (
                 <>
@@ -306,30 +397,7 @@ export function MinutaPreviewPanel({
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5" />
-                  Copiar Minuta
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleCopyRich}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                copiedRich
-                  ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
-                  : 'bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
-              }`}
-              title="Copia preservando fonte Times New Roman e parágrafos justificados para colar no SEI ou Microsoft Word"
-            >
-              {copiedRich ? (
-                <>
-                  <Check className="w-3.5 h-3.5" />
-                  SEI/Word!
-                </>
-              ) : (
-                <>
-                  <FileCode2 className="w-3.5 h-3.5" />
-                  Word/SEI
+                  Texto
                 </>
               )}
             </button>
@@ -339,7 +407,7 @@ export function MinutaPreviewPanel({
               disabled={exportingDocx}
               onClick={() => void handleDownloadDocx()}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/70 disabled:opacity-50"
-              title="Baixar arquivo Word (.DOCX) em A4 Times New Roman"
+              title="Baixar arquivo Word (.DOCX) em A4 Times New Roman com hiperlinks"
             >
               {exportingDocx ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -417,13 +485,21 @@ export function MinutaPreviewPanel({
       </div>
 
       {/* Conteúdo das Abas */}
-      <div className="p-4 sm:p-5 bg-slate-100/80 dark:bg-slate-950/80 flex-1 overflow-y-auto max-h-[840px]">
+      <div className="p-4 sm:p-5 bg-slate-200/60 dark:bg-slate-950/90 flex-1 overflow-y-auto max-h-[calc(100vh-200px)] min-h-[520px] custom-scrollbar">
         {/* ABA 1: DOCUMENTO OFICIAL (MODELO PDF) */}
         {activeTab === 'documento' && (
-          <div
-            id="printable-minuta"
-            className="document-sheet bg-white border border-slate-300 shadow-md rounded-sm px-6 sm:px-10 py-8 mx-auto max-w-[780px] text-[13.5px]"
-          >
+          <div className="space-y-3">
+            {items.length === 0 && (
+              <div className="no-print mx-auto max-w-[780px] px-4 py-3 rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-between gap-3 text-xs text-indigo-900 dark:text-indigo-200">
+                <span>
+                  Esta minuta ainda está sem atos. Preencha o formulário ao lado para publicar o primeiro ato ou carregue um exemplo no menu <strong>Modelos</strong>.
+                </span>
+              </div>
+            )}
+            <div
+              id="printable-minuta"
+              className="document-sheet bg-white border border-slate-300/90 shadow-lg ring-1 ring-slate-900/5 rounded-sm px-6 sm:px-10 py-8 mx-auto max-w-[780px] text-[13.5px]"
+            >
             {/* Cabeçalho institucional estilo PDF */}
             <div className="text-center mb-5 pb-3 border-b border-slate-200">
               <div className="text-[11px] font-sans font-bold tracking-[0.18em] text-slate-700 uppercase">
@@ -536,20 +612,67 @@ export function MinutaPreviewPanel({
                                     )}
 
                                     {group.items.map((item) => {
+                                      const itemLinks =
+                                        extractSeiLinksFromFormValues(
+                                          item.formValues
+                                        );
                                       const paragraphs = getItemEffectiveText(
                                         item
                                       ).split(/\n\s*\n/);
+                                      const isItemCopied =
+                                        copiedItemId === item.id;
                                       return (
                                         <div
                                           key={item.id}
-                                          className="space-y-2.5 pb-1"
+                                          className="group/act relative rounded-lg -mx-2 px-2 py-1.5 transition-colors hover:bg-indigo-50/50 space-y-2"
                                         >
+                                          <div className="no-print opacity-0 group-hover/act:opacity-100 focus-within:opacity-100 transition-opacity absolute -top-2.5 right-1 flex items-center gap-1 bg-white border border-slate-200 shadow-sm rounded-lg p-0.5 font-sans">
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                void handleCopySingleItem(item)
+                                              }
+                                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                              title="Copiar este ato"
+                                            >
+                                              {isItemCopied ? (
+                                                <Check className="w-3 h-3 text-emerald-600" />
+                                              ) : (
+                                                <Copy className="w-3 h-3" />
+                                              )}
+                                              {isItemCopied
+                                                ? 'Copiado'
+                                                : 'Copiar'}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => onEditItem(item)}
+                                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                              title="Editar este ato"
+                                            >
+                                              <Pencil className="w-3 h-3" />
+                                              Editar
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                onDeleteItem(item.id)
+                                              }
+                                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors"
+                                              title="Remover este ato"
+                                            >
+                                              <Trash2 className="w-3 h-3" />
+                                            </button>
+                                          </div>
                                           {paragraphs.map((para, pIdx) => (
                                             <p
                                               key={pIdx}
                                               className="whitespace-pre-line text-justify"
                                             >
-                                              {para.trim()}
+                                              {renderParagraphWithLinks(
+                                                para.trim(),
+                                                itemLinks
+                                              )}
                                             </p>
                                           ))}
                                         </div>
@@ -573,6 +696,7 @@ export function MinutaPreviewPanel({
                 <div className="text-[13.5px] tracking-wide">{assinante}</div>
               </div>
             )}
+            </div>
           </div>
         )}
 
@@ -638,6 +762,7 @@ export function MinutaPreviewPanel({
               filteredItems.map((item) => {
                 const index = items.findIndex((i) => i.id === item.id);
                 const effective = getItemEffectiveText(item);
+                const itemLinks = extractSeiLinksFromFormValues(item.formValues);
                 const isCopied = copiedItemId === item.id;
                 return (
                   <div
@@ -656,6 +781,13 @@ export function MinutaPreviewPanel({
                           {item.categoriaMilitar && (
                             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                               {item.categoriaMilitar}
+                            </span>
+                          )}
+                          {itemLinks.length > 0 && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[10.5px] font-semibold">
+                              <Link2 className="w-3 h-3" />
+                              {itemLinks.length}{' '}
+                              {itemLinks.length === 1 ? 'link SEI' : 'links SEI'}
                             </span>
                           )}
                         </div>
@@ -688,7 +820,7 @@ export function MinutaPreviewPanel({
 
                     <div className="bg-slate-50 dark:bg-slate-950 rounded-lg p-2.5 border border-slate-100 dark:border-slate-800">
                       <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-3 font-serif leading-relaxed">
-                        {effective}
+                        {renderParagraphWithLinks(effective, itemLinks)}
                       </p>
                     </div>
 

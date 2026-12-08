@@ -108,8 +108,19 @@ export function Header({
         setModelsMenuOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMinutasMenuOpen(false);
+        setModelsMenuOpen(false);
+        setConfigOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const userShortName = [loggedUser.grad, loggedUser.nome.split(' ')[0]]
@@ -131,13 +142,13 @@ export function Header({
   };
 
   return (
-    <header className="bg-slate-950 text-white border-b border-slate-800 shadow-lg relative z-40">
-      <div className="h-1 bg-gradient-to-r from-indigo-600 via-pmdf-gold to-indigo-600" />
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+    <header className="bg-gradient-to-r from-pmdf-navy via-slate-950 to-pmdf-navy text-white border-b border-white/10 shadow-lg relative z-40">
+      <div className="h-1 bg-gradient-to-r from-indigo-500 via-pmdf-gold to-indigo-500" />
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
           {/* Esquerda: Marca + Seletor de Minutas Salvas */}
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/25">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 ring-1 ring-white/15 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-950/50">
               <Shield className="w-5 h-5 text-white" />
             </div>
 

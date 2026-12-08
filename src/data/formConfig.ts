@@ -89,6 +89,12 @@ export const TIPOS_AFASTAMENTO: {
     shortDesc: 'Campos de Abono • 3ª Parte',
   },
   {
+    value: 'Abono Natalício',
+    section: 'abono_natalicio',
+    parte: 3,
+    shortDesc: 'Concessão de 01 dia • 3ª Parte',
+  },
+  {
     value: 'Reprogramação de Férias',
     section: 'reprogramacao',
     parte: 3,
@@ -153,11 +159,13 @@ export const TIPOS_AFASTAMENTO: {
 export const TIPOS_REQUERIMENTO: Exclude<TipoRequerimento, ''>[] = [
   'Antecipação de Férias',
   'Abono',
+  'Abono Natalício',
   'Reprogramação de Férias',
 ];
 
 export const TIPOS_CANCELAMENTO: Exclude<TipoCancelamento, ''>[] = [
   'Abono de Ponto Anual',
+  'Abono Natalício',
   'Antecipação de Férias',
   'Reprogramação de Férias',
 ];
@@ -221,8 +229,10 @@ export function createEmptyFormValues(): FormValues {
     antecipacaoDataInicio: '',
     antecipacaoDataTermino: '',
     antecipacaoReqDocSei: '',
+    antecipacaoReqDocSeiUrl: '',
     antecipacaoDataDeferimento: '',
     antecipacaoDefDocSei: '',
+    antecipacaoDefDocSeiUrl: '',
 
     abonoAnoReferencia: '',
     abonoQuantosDias: '',
@@ -231,8 +241,18 @@ export function createEmptyFormValues(): FormValues {
     abonoDiasRestantes: '',
     abonoDiasFracionados: '',
     abonoReqDocSei: '',
+    abonoReqDocSeiUrl: '',
     abonoDataDeferimento: '',
     abonoDefDocSei: '',
+    abonoDefDocSeiUrl: '',
+
+    abonoNatalicioAnoReferencia: '',
+    abonoNatalicioData: '',
+    abonoNatalicioReqDocSei: '',
+    abonoNatalicioReqDocSeiUrl: '',
+    abonoNatalicioDataDeferimento: '',
+    abonoNatalicioDefDocSei: '',
+    abonoNatalicioDefDocSeiUrl: '',
 
     reprogramacaoAnoReferencia: '',
     reprogramacaoMesOrigem: '',
@@ -240,19 +260,23 @@ export function createEmptyFormValues(): FormValues {
     reprogramacaoMesReprogramado: '',
     reprogramacaoAnoReprogramado: '',
     reprogramacaoReqDocSei: '',
+    reprogramacaoReqDocSeiUrl: '',
     reprogramacaoDataDeferimento: '',
     reprogramacaoDefDocSei: '',
+    reprogramacaoDefDocSeiUrl: '',
 
     dispensaQuantosDias: '',
     dispensaDataInicio: '',
     dispensaDataTermino: '',
     dispensaDocSei: '',
+    dispensaDocSeiUrl: '',
     dispensaMotivo: '',
 
     ltspQuantosDias: '',
     ltspDataInicio: '',
     ltspDataTermino: '',
     ltspProcessoSei: '',
+    ltspProcessoSeiUrl: '',
 
     licencaTipo: '',
     licencaTipoOutro: '',
@@ -274,7 +298,9 @@ export function createEmptyFormValues(): FormValues {
     cursoDataTermino: '',
     cursoCargaHoraria: '',
     cursoReqDocSei: '',
+    cursoReqDocSeiUrl: '',
     cursoDefDocSei: '',
+    cursoDefDocSeiUrl: '',
 
     portariaNumero: '',
     portariaTexto: '',
@@ -307,6 +333,8 @@ export function getSectionTitle(section: FormSectionId): string {
       return 'Antecipação de Férias';
     case 'abono':
       return 'Abono de Ponto Anual';
+    case 'abono_natalicio':
+      return 'Abono Natalício';
     case 'reprogramacao':
       return 'Reprogramação de Férias';
     case 'dispensa':

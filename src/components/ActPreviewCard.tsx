@@ -3,13 +3,21 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Link2,
   Pencil,
   RotateCcw,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PARTES_BOLETIM } from '../data/formConfig';
-import { copyPlainText } from '../utils/clipboard';
-import type { GeneratedActMeta } from '../utils/textGenerators';
+import { copyPlainText, copyRichHtml } from '../utils/clipboard';
+import {
+  tokenizeTextWithSeiLinks,
+  type SeiDocLink,
+} from '../utils/seiLinks';
+import {
+  assembleActHtml,
+  type GeneratedActMeta,
+} from '../utils/textGenerators';
 
 interface ActPreviewCardProps {
   act: GeneratedActMeta;
@@ -19,7 +27,7 @@ interface ActPreviewCardProps {
   onNotify: (msg: string) => void;
 }
 
-function renderHighlightedText(text: string) {
+function renderHighlightedText(text: string, links: SeiDocLink[]) {
   const parts = text.split(/(\[[^\]]+\])/g);
   return parts.map((segment, index) => {
     if (/^\[[^\]]+\]$/.test(segment)) {
@@ -32,7 +40,24 @@ function renderHighlightedText(text: string) {
         </mark>
       );
     }
-    return <span key={index}>{segment}</span>;
+    const tokens = tokenizeTextWithSeiLinks(segment, links);
+    return tokens.map((tok, tIdx) => {
+      if (tok.type === 'link') {
+        return (
+          <a
+            key={`${index}-${tIdx}`}
+            href={tok.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-700 underline decoration-blue-600/80 hover:text-blue-900 font-medium"
+            title={`Abrir documento SEI ${tok.label} em nova aba`}
+          >
+            {tok.label}
+          </a>
+        );
+      }
+      return <span key={`${index}-${tIdx}`}>{tok.value}</span>;
+    });
   });
 }
 
@@ -57,10 +82,20 @@ export function ActPreviewCard({
 
   const handleCopy = async () => {
     if (!effectiveText.trim()) return;
-    const ok = await copyPlainText(effectiveText);
+    const ok =
+      act.links.length > 0
+        ? await copyRichHtml(
+            assembleActHtml(effectiveText, act.links),
+            effectiveText
+          )
+        : await copyPlainText(effectiveText);
     if (ok) {
       setCopied(true);
-      onNotify('Texto do ato copiado para a área de transferência!');
+      onNotify(
+        act.links.length > 0
+          ? 'Texto do ato copiado com hiperlinks SEI!'
+          : 'Texto do ato copiado para a área de transferência!'
+      );
       setTimeout(() => setCopied(false), 2000);
     }
   };
@@ -88,17 +123,38 @@ export function ActPreviewCard({
                   Texto completo
                 </span>
               ))}
+            {hasSelectedTipo && act.links.length > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                <Link2 className="w-3 h-3" />
+                {act.links.length}{' '}
+                {act.links.length === 1 ? 'link SEI' : 'links SEI'}
+              </span>
+            )}
           </div>
           {hasSelectedTipo ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Destino:{' '}
-              <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                {parteInfo?.titulo}
+            <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold border border-indigo-200/70 dark:border-indigo-800/60">
+                {parteInfo?.numero}ª Parte
               </span>
-              {' › '}
-              <span>{act.subsecao}</span>
-              {act.categoriaMilitar ? ` › ${act.categoriaMilitar}` : ''}
-            </p>
+              <span className="text-slate-300 dark:text-slate-600">›</span>
+              <span className="font-medium text-slate-700 dark:text-slate-300">
+                {act.subsecao}
+              </span>
+              {act.grupoTitulo && (
+                <>
+                  <span className="text-slate-300 dark:text-slate-600">›</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {act.grupoTitulo}
+                  </span>
+                </>
+              )}
+              {act.categoriaMilitar && (
+                <>
+                  <span className="text-slate-300 dark:text-slate-600">›</span>
+                  <span>{act.categoriaMilitar}</span>
+                </>
+              )}
+            </div>
           ) : (
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Selecione o policial e o tipo de publicação para gerar o texto em tempo real
@@ -177,13 +233,23 @@ export function ActPreviewCard({
             </p>
           </div>
         ) : (
-          <div className="document-sheet bg-slate-50/90 border border-slate-200 rounded-xl p-4 text-[13.5px] whitespace-pre-line space-y-2.5">
-            {act.grupoTitulo && (
-              <div className="text-[13px] tracking-wide text-slate-900 font-semibold">
-                {act.grupoTitulo}
-              </div>
+          <div className="space-y-2">
+            <div className="document-sheet bg-white border border-slate-200 shadow-sm ring-1 ring-slate-900/5 rounded-xl p-4 sm:p-5 text-[13.5px] whitespace-pre-line space-y-2.5">
+              {act.grupoTitulo && (
+                <div className="text-[13px] tracking-wide text-slate-900 font-semibold">
+                  {act.grupoTitulo}
+                </div>
+              )}
+              <p className="text-justify">
+                {renderHighlightedText(effectiveText, act.links)}
+              </p>
+            </div>
+            {act.links.length > 0 && (
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                <Link2 className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
+                Clique nos números em azul acima para abrir o documento no SEI. Ao copiar, os hiperlinks são preservados no Word e no SEI.
+              </p>
             )}
-            <p className="text-justify">{renderHighlightedText(effectiveText)}</p>
           </div>
         )}
       </div>

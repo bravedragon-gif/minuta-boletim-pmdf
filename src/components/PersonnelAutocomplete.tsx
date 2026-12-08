@@ -1,4 +1,4 @@
-import { AlertCircle, Database, Loader2, Search, UserCheck } from 'lucide-react';
+import { AlertCircle, Database, Loader2, Search, UserCheck, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   filterPersonnelLocally,
@@ -173,17 +173,49 @@ export function PersonnelAutocomplete({
           className={inputClassName}
         />
 
+        {isSpotlight && value && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange('');
+              setOpen(false);
+            }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            title="Limpar campo"
+            aria-label="Limpar campo"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+
         {!isSpotlight && (
-          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
-            {loadingRecords || searchingRemote ? (
+          <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            {value ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange('');
+                  setOpen(false);
+                }}
+                className={`p-0.5 rounded-full transition-colors ${
+                  isDarkSurface
+                    ? 'text-slate-300 hover:text-white hover:bg-white/15'
+                    : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                }`}
+                title="Limpar campo"
+                aria-label="Limpar campo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : loadingRecords || searchingRemote ? (
               <Loader2
-                className={`w-4 h-4 animate-spin ${
+                className={`w-4 h-4 animate-spin pointer-events-none ${
                   isDarkSurface ? 'text-indigo-300' : 'text-indigo-500'
                 }`}
               />
             ) : isConnected ? (
               <Search
-                className={`w-3.5 h-3.5 ${
+                className={`w-3.5 h-3.5 pointer-events-none ${
                   isDarkSurface
                     ? 'text-emerald-300/80'
                     : 'text-emerald-600 dark:text-emerald-400'

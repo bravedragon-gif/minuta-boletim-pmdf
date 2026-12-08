@@ -1,11 +1,19 @@
 import {
   AlignmentType,
   Document,
+  ExternalHyperlink,
   Packer,
   Paragraph,
   TextRun,
+  UnderlineType,
+  type ParagraphChild,
 } from 'docx';
 import type { MinutaMetadata, PublicacaoItem } from '../types/minuta';
+import {
+  extractSeiLinksFromFormValues,
+  tokenizeTextWithSeiLinks,
+  type SeiDocLink,
+} from './seiLinks';
 import {
   assembleMinutaStructure,
   getItemEffectiveText,
@@ -21,22 +29,46 @@ function createTextParagraph(
     alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
     spaceBefore?: number;
     spaceAfter?: number;
+    links?: SeiDocLink[];
   }
 ): Paragraph {
   const lines = text.split('\n');
-  const runs: TextRun[] = [];
+  const children: ParagraphChild[] = [];
+  const links = options?.links ?? [];
+
   lines.forEach((line, idx) => {
     if (idx > 0) {
-      runs.push(new TextRun({ break: 1 }));
+      children.push(new TextRun({ break: 1 }));
     }
-    runs.push(
-      new TextRun({
-        text: line,
-        font: FONT,
-        bold: options?.bold ?? false,
-        size: options?.sizeHalfPt ?? 22, // 11pt = 22 half-points
-      })
-    );
+    const segments = tokenizeTextWithSeiLinks(line, links);
+    for (const seg of segments) {
+      if (seg.type === 'link') {
+        children.push(
+          new ExternalHyperlink({
+            link: seg.url,
+            children: [
+              new TextRun({
+                text: seg.label,
+                font: FONT,
+                bold: options?.bold ?? false,
+                size: options?.sizeHalfPt ?? 22,
+                color: '0563C1',
+                underline: { type: UnderlineType.SINGLE },
+              }),
+            ],
+          })
+        );
+      } else {
+        children.push(
+          new TextRun({
+            text: seg.value,
+            font: FONT,
+            bold: options?.bold ?? false,
+            size: options?.sizeHalfPt ?? 22, // 11pt = 22 half-points
+          })
+        );
+      }
+    }
   });
 
   return new Paragraph({
@@ -46,7 +78,7 @@ function createTextParagraph(
       after: options?.spaceAfter ?? 140,
       line: 276, // ~1.15 spacing
     },
-    children: runs,
+    children,
   });
 }
 
@@ -157,6 +189,7 @@ export async function downloadMinutaDocx(
           }
 
           for (const item of group.items) {
+            const itemLinks = extractSeiLinksFromFormValues(item.formValues);
             const paragraphs = getItemEffectiveText(item).split(/\n\s*\n/);
             for (const para of paragraphs) {
               const clean = para.trim();
@@ -166,6 +199,7 @@ export async function downloadMinutaDocx(
                   sizeHalfPt: 21,
                   alignment: AlignmentType.JUSTIFIED,
                   spaceAfter: 150,
+                  links: itemLinks,
                 })
               );
             }

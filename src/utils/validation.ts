@@ -1,5 +1,17 @@
 import { getSectionForTipo } from '../data/formConfig';
 import type { FormValues, ValidationErrors } from '../types/minuta';
+import { isValidSeiUrl } from './seiLinks';
+
+function validateOptionalUrl(
+  errors: ValidationErrors,
+  field: keyof FormValues,
+  value: string | undefined
+): void {
+  const trimmed = (value ?? '').trim();
+  if (trimmed && !isValidSeiUrl(trimmed)) {
+    errors[field] = 'Informe um link válido (ex.: http://sei.df.gov.br/...).';
+  }
+}
 
 function isNumeric(value: string): boolean {
   const v = value.trim().replace(',', '.');
@@ -55,6 +67,8 @@ function validateAntecipacaoFields(values: FormValues): ValidationErrors {
   ) {
     errors.antecipacaoDefDocSei = 'Precisa ser um número maior que 0.';
   }
+  validateOptionalUrl(errors, 'antecipacaoReqDocSeiUrl', values.antecipacaoReqDocSeiUrl);
+  validateOptionalUrl(errors, 'antecipacaoDefDocSeiUrl', values.antecipacaoDefDocSeiUrl);
   return errors;
 }
 
@@ -89,6 +103,40 @@ function validateAbonoFields(values: FormValues): ValidationErrors {
   } else if (!isNumberGreaterThanZero(values.abonoDefDocSei)) {
     errors.abonoDefDocSei = 'Precisa ser um número maior que 0.';
   }
+  validateOptionalUrl(errors, 'abonoReqDocSeiUrl', values.abonoReqDocSeiUrl);
+  validateOptionalUrl(errors, 'abonoDefDocSeiUrl', values.abonoDefDocSeiUrl);
+  return errors;
+}
+
+function validateAbonoNatalicioFields(values: FormValues): ValidationErrors {
+  const errors: ValidationErrors = {};
+  if (!values.abonoNatalicioAnoReferencia.trim()) {
+    errors.abonoNatalicioAnoReferencia =
+      'Informe o Ano de Referência (exercício).';
+  }
+  if (!values.abonoNatalicioData) {
+    errors.abonoNatalicioData = 'Informe a Data do Abono Natalício.';
+  }
+  if (!values.abonoNatalicioReqDocSei.trim()) {
+    errors.abonoNatalicioReqDocSei = 'Informe o Requerimento DOC SEI.';
+  } else if (!isNumeric(values.abonoNatalicioReqDocSei)) {
+    errors.abonoNatalicioReqDocSei = 'Precisa ser um número.';
+  }
+  if (!values.abonoNatalicioDefDocSei.trim()) {
+    errors.abonoNatalicioDefDocSei = 'Informe o Deferimento DOC SEI.';
+  } else if (!isNumberGreaterThanZero(values.abonoNatalicioDefDocSei)) {
+    errors.abonoNatalicioDefDocSei = 'Precisa ser um número maior que 0.';
+  }
+  validateOptionalUrl(
+    errors,
+    'abonoNatalicioReqDocSeiUrl',
+    values.abonoNatalicioReqDocSeiUrl
+  );
+  validateOptionalUrl(
+    errors,
+    'abonoNatalicioDefDocSeiUrl',
+    values.abonoNatalicioDefDocSeiUrl
+  );
   return errors;
 }
 
@@ -113,6 +161,16 @@ function validateReprogramacaoFields(values: FormValues): ValidationErrors {
   } else if (!isNumberGreaterThanZero(values.reprogramacaoDefDocSei)) {
     errors.reprogramacaoDefDocSei = 'Precisa ser um número maior que 0.';
   }
+  validateOptionalUrl(
+    errors,
+    'reprogramacaoReqDocSeiUrl',
+    values.reprogramacaoReqDocSeiUrl
+  );
+  validateOptionalUrl(
+    errors,
+    'reprogramacaoDefDocSeiUrl',
+    values.reprogramacaoDefDocSeiUrl
+  );
   return errors;
 }
 
@@ -127,6 +185,9 @@ export function validateStep2(values: FormValues): ValidationErrors {
     case 'abono':
       return validateAbonoFields(values);
 
+    case 'abono_natalicio':
+      return validateAbonoNatalicioFields(values);
+
     case 'reprogramacao':
       return validateReprogramacaoFields(values);
 
@@ -139,6 +200,9 @@ export function validateStep2(values: FormValues): ValidationErrors {
       }
       if (values.requerimentoTipo === 'Abono') {
         return validateAbonoFields(values);
+      }
+      if (values.requerimentoTipo === 'Abono Natalício') {
+        return validateAbonoNatalicioFields(values);
       }
       return validateReprogramacaoFields(values);
     }
@@ -158,6 +222,7 @@ export function validateStep2(values: FormValues): ValidationErrors {
       if (!values.dispensaDocSei.trim()) {
         errors.dispensaDocSei = 'Informe o DOC / Processo SEI.';
       }
+      validateOptionalUrl(errors, 'dispensaDocSeiUrl', values.dispensaDocSeiUrl);
       break;
     }
 
@@ -176,6 +241,7 @@ export function validateStep2(values: FormValues): ValidationErrors {
       if (!values.ltspProcessoSei.trim()) {
         errors.ltspProcessoSei = 'Informe o Processo / DOC SEI.';
       }
+      validateOptionalUrl(errors, 'ltspProcessoSeiUrl', values.ltspProcessoSeiUrl);
       break;
     }
 
@@ -257,6 +323,8 @@ export function validateStep2(values: FormValues): ValidationErrors {
       } else if (!isNumberGreaterThanZero(values.cursoDefDocSei)) {
         errors.cursoDefDocSei = 'Precisa ser um número maior que 0.';
       }
+      validateOptionalUrl(errors, 'cursoReqDocSeiUrl', values.cursoReqDocSeiUrl);
+      validateOptionalUrl(errors, 'cursoDefDocSeiUrl', values.cursoDefDocSeiUrl);
       break;
     }
 

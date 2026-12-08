@@ -22,6 +22,7 @@ export type TipoAfastamento =
   | ''
   | 'Antecipação de Férias'
   | 'Abono de Ponto Anual'
+  | 'Abono Natalício'
   | 'Dispensa Recompensa'
   | 'Atestados (LTSP)'
   | 'Reprogramação de Férias'
@@ -36,6 +37,7 @@ export type TipoAfastamento =
 export type FormSectionId =
   | 'antecipacao'
   | 'abono'
+  | 'abono_natalicio'
   | 'dispensa'
   | 'ltsp'
   | 'reprogramacao'
@@ -66,11 +68,13 @@ export type TipoRequerimento =
   | ''
   | 'Antecipação de Férias'
   | 'Reprogramação de Férias'
-  | 'Abono';
+  | 'Abono'
+  | 'Abono Natalício';
 
 export type TipoCancelamento =
   | ''
   | 'Abono de Ponto Anual'
+  | 'Abono Natalício'
   | 'Antecipação de Férias'
   | 'Reprogramação de Férias';
 
@@ -108,8 +112,10 @@ export interface FormValues {
   antecipacaoDataInicio: string;
   antecipacaoDataTermino: string;
   antecipacaoReqDocSei: string;
+  antecipacaoReqDocSeiUrl: string;
   antecipacaoDataDeferimento: string;
   antecipacaoDefDocSei: string;
+  antecipacaoDefDocSeiUrl: string;
 
   // Seção própria: ABONO DE PONTO ANUAL
   abonoAnoReferencia: string;
@@ -119,8 +125,19 @@ export interface FormValues {
   abonoDiasRestantes: string;
   abonoDiasFracionados: string;
   abonoReqDocSei: string;
+  abonoReqDocSeiUrl: string;
   abonoDataDeferimento: string;
   abonoDefDocSei: string;
+  abonoDefDocSeiUrl: string;
+
+  // Seção própria: ABONO NATALÍCIO (01 dia)
+  abonoNatalicioAnoReferencia: string;
+  abonoNatalicioData: string;
+  abonoNatalicioReqDocSei: string;
+  abonoNatalicioReqDocSeiUrl: string;
+  abonoNatalicioDataDeferimento: string;
+  abonoNatalicioDefDocSei: string;
+  abonoNatalicioDefDocSeiUrl: string;
 
   // Seção própria: REPROGRAMAÇÃO DE FÉRIAS
   reprogramacaoAnoReferencia: string;
@@ -129,14 +146,17 @@ export interface FormValues {
   reprogramacaoMesReprogramado: MesAno;
   reprogramacaoAnoReprogramado: string;
   reprogramacaoReqDocSei: string;
+  reprogramacaoReqDocSeiUrl: string;
   reprogramacaoDataDeferimento: string;
   reprogramacaoDefDocSei: string;
+  reprogramacaoDefDocSeiUrl: string;
 
   // Seção própria: DISPENSA RECOMPENSA
   dispensaQuantosDias: string;
   dispensaDataInicio: string;
   dispensaDataTermino: string;
   dispensaDocSei: string;
+  dispensaDocSeiUrl: string;
   dispensaMotivo: string;
 
   // Seção própria: ATESTADOS (LTSP)
@@ -144,6 +164,7 @@ export interface FormValues {
   ltspDataInicio: string;
   ltspDataTermino: string;
   ltspProcessoSei: string;
+  ltspProcessoSeiUrl: string;
 
   // Seção própria: LICENÇAS
   licencaTipo: TipoLicenca;
@@ -168,7 +189,9 @@ export interface FormValues {
   cursoDataTermino: string;
   cursoCargaHoraria: string;
   cursoReqDocSei: string;
+  cursoReqDocSeiUrl: string;
   cursoDefDocSei: string;
+  cursoDefDocSeiUrl: string;
 
   // Seção própria: PORTARIAS
   portariaNumero: string;

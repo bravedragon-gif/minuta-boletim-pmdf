@@ -1,4 +1,4 @@
-import { CheckCircle2, Loader2, Shield, Undo2 } from 'lucide-react';
+import { CheckCircle2, Loader2, Shield, Undo2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActPreviewCard } from './components/ActPreviewCard';
 import { FormWizard } from './components/FormWizard';
@@ -658,19 +658,27 @@ export default function App() {
 
       {/* Toast Notification com suporte a Undo */}
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-950 text-white text-sm font-medium shadow-2xl border border-indigo-500/40">
+        <div className="animate-toast-in fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-2xl bg-slate-950/95 backdrop-blur-md text-white text-sm font-medium shadow-2xl border border-indigo-500/40 max-w-md">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span>{toast.message}</span>
+          <span className="leading-snug">{toast.message}</span>
           {toast.undo && (
             <button
               type="button"
               onClick={handleUndoDelete}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition-colors shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
               Desfazer
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors shrink-0"
+            aria-label="Fechar aviso"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>
