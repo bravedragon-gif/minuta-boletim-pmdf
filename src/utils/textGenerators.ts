@@ -16,6 +16,12 @@ import {
   getCategoriaMilitar,
   getGenderTokens,
 } from './formatters';
+import {
+  escapeHtml,
+  extractSeiLinksFromFormValues,
+  renderTextToHtmlWithLinks,
+  type SeiDocLink,
+} from './seiLinks';
 
 export interface GeneratedActMeta {
   parte: ParteBoletimNumber;
@@ -23,6 +29,7 @@ export interface GeneratedActMeta {
   grupoTitulo: string | null;
   categoriaMilitar: CategoriaMilitar | null;
   texto: string;
+  links: SeiDocLink[];
 }
 
 function buildDeferimentoSufixo(
@@ -80,10 +87,12 @@ Sua atuação revelou-se especialmente relevante [detalhar principais entregas, 
 Por todo o exposto, manifesto meu reconhecimento e sincera gratidão ${g.preposicaoA} ${idSemMat} pelos excelentes serviços prestados, cuja atuação honrou as funções que lhe foram confiadas e contribuiu de maneira efetiva para o cumprimento da missão institucional da Polícia Militar do Distrito Federal. Formulo-lhe votos de contínuo sucesso em sua trajetória profissional, com a certeza de que os atributos demonstrados continuarão a engrandecer a Corporação e a sociedade a que serve. (INDIVIDUAL)`;
 }
 
+type GeneratedActCore = Omit<GeneratedActMeta, 'links'>;
+
 function buildAntecipacaoAct(
   values: FormValues,
   categoriaAuto: CategoriaMilitar
-): GeneratedActMeta {
+): GeneratedActCore {
   const idMatr = buildIdentificacaoMilitar(values, true, 'Matr.');
   const calcDias = diffDaysInclusive(
     values.antecipacaoDataInicio,
@@ -123,7 +132,7 @@ function buildAntecipacaoAct(
 function buildAbonoAct(
   values: FormValues,
   categoriaAuto: CategoriaMilitar
-): GeneratedActMeta {
+): GeneratedActCore {
   const idMatr = buildIdentificacaoMilitar(values, true, 'Matr.');
   const calcDias = diffDaysInclusive(
     values.abonoDataInicio,
@@ -174,10 +183,35 @@ function buildAbonoAct(
   };
 }
 
+function buildAbonoNatalicioAct(
+  values: FormValues,
+  categoriaAuto: CategoriaMilitar
+): GeneratedActCore {
+  const idMatr = buildIdentificacaoMilitar(values, true, 'Matr.');
+  const diasFmt = formatDiasExtenso('1', true);
+  const anoRef = values.abonoNatalicioAnoReferencia.trim() || '[AAAA]';
+  const dataFmt = formatDateBR(values.abonoNatalicioData) || '[DD/MM/AAAA]';
+
+  const seiPart = buildDeferimentoSufixo(
+    values.abonoNatalicioReqDocSei,
+    values.abonoNatalicioDefDocSei,
+    values.abonoNatalicioDataDeferimento,
+    'doc. sei'
+  );
+
+  return {
+    parte: 3,
+    subsecao: 'Requerimentos/Despachos',
+    grupoTitulo: 'ABONO NATALÍCIO',
+    categoriaMilitar: categoriaAuto,
+    texto: `${idMatr}, requer a concessão de ${diasFmt} de abono natalício, referente ao exercício de ${anoRef}, a ser gozado no dia ${dataFmt} ${seiPart}`,
+  };
+}
+
 function buildReprogramacaoAct(
   values: FormValues,
   categoriaAuto: CategoriaMilitar
-): GeneratedActMeta {
+): GeneratedActCore {
   const idMat = buildIdentificacaoMilitar(values, true, 'Mat.');
   const anoRef = values.reprogramacaoAnoReferencia.trim() || '[AAAA]';
   const origemFmt = values.reprogramacaoMesOrigem
@@ -203,7 +237,7 @@ function buildReprogramacaoAct(
   };
 }
 
-export function generateActFromForm(values: FormValues): GeneratedActMeta {
+function generateActCoreFromForm(values: FormValues): GeneratedActCore {
   const idComMat = buildIdentificacaoMilitar(values, true, 'matrícula');
   const g = getGenderTokens(values.postoGraduacao, values.genero);
   const categoriaAuto = getCategoriaMilitar(values.postoGraduacao);
@@ -215,6 +249,9 @@ export function generateActFromForm(values: FormValues): GeneratedActMeta {
     case 'Abono de Ponto Anual':
       return buildAbonoAct(values, categoriaAuto);
 
+    case 'Abono Natalício':
+      return buildAbonoNatalicioAct(values, categoriaAuto);
+
     case 'Reprogramação de Férias':
       return buildReprogramacaoAct(values, categoriaAuto);
 
@@ -225,6 +262,9 @@ export function generateActFromForm(values: FormValues): GeneratedActMeta {
       if (values.requerimentoTipo === 'Abono') {
         return buildAbonoAct(values, categoriaAuto);
       }
+      if (values.requerimentoTipo === 'Abono Natalício') {
+        return buildAbonoNatalicioAct(values, categoriaAuto);
+      }
       if (values.requerimentoTipo === 'Reprogramação de Férias') {
         return buildReprogramacaoAct(values, categoriaAuto);
       }
@@ -234,7 +274,7 @@ export function generateActFromForm(values: FormValues): GeneratedActMeta {
         subsecao: 'Requerimentos/Despachos',
         grupoTitulo: 'REQUERIMENTOS',
         categoriaMilitar: categoriaAuto,
-        texto: `${idMatr}, [selecione o objeto do requerimento na etapa 2: Antecipação de Férias, Abono ou Reprogramação de Férias].`,
+        texto: `${idMatr}, [selecione o objeto do requerimento na etapa 2: Antecipação de Férias, Abono, Abono Natalício ou Reprogramação de Férias].`,
       };
     }
 
@@ -403,8 +443,16 @@ export function generateActFromForm(values: FormValues): GeneratedActMeta {
                 values.cancelamentoDataTermino
               )
             : '';
+        const isSingleDay =
+          Boolean(values.cancelamentoDataInicio) &&
+          (!values.cancelamentoDataTermino ||
+            values.cancelamentoDataInicio === values.cancelamentoDataTermino);
         if (dias) extras.push(`relativo a ${formatDiasExtenso(dias, true)}`);
-        if (periodo) extras.push(`no período de ${periodo}`);
+        if (periodo) {
+          extras.push(
+            isSingleDay ? `no dia ${periodo}` : `no período de ${periodo}`
+          );
+        }
       }
       const compl = extras.length > 0 ? `, ${extras.join(', ')}` : '';
 
@@ -444,6 +492,14 @@ export function generateActFromForm(values: FormValues): GeneratedActMeta {
         texto: '',
       };
   }
+}
+
+export function generateActFromForm(values: FormValues): GeneratedActMeta {
+  const core = generateActCoreFromForm(values);
+  return {
+    ...core,
+    links: extractSeiLinksFromFormValues(values),
+  };
 }
 
 export interface GroupedTitleBlock {
@@ -689,11 +745,77 @@ export function assembleMinutaPlainText(
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+function renderParagraphsHtml(text: string, links: SeiDocLink[]): string[] {
+  const paragraphs = text.split(/\n\s*\n/);
+  const blocks: string[] = [];
+  for (const para of paragraphs) {
+    const clean = para.trim();
+    if (!clean) continue;
+    blocks.push(
+      `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;text-align:justify;line-height:1.45;margin:0 0 8pt 0;">${renderTextToHtmlWithLinks(clean, links)}</p>`
+    );
+  }
+  return blocks;
+}
+
+export function assembleActHtml(text: string, links: SeiDocLink[]): string {
+  return `<div>${renderParagraphsHtml(text, links).join('')}</div>`;
+}
+
+export function assembleGroupHtml(group: GroupedTitleBlock): string {
+  const blocks: string[] = [];
+  if (group.grupoTitulo) {
+    blocks.push(
+      `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;margin:10pt 0 8pt 0;">${escapeHtml(group.grupoTitulo)}</p>`
+    );
+  }
+  for (const item of group.items) {
+    const links = extractSeiLinksFromFormValues(item.formValues);
+    blocks.push(...renderParagraphsHtml(getItemEffectiveText(item), links));
+  }
+  return `<div>${blocks.join('')}</div>`;
+}
+
+export function assembleParteHtml(parte: AssembledParte): string {
+  const blocks: string[] = [];
+  blocks.push(
+    `<p style="font-family:'Times New Roman',serif;font-size:11pt;margin:14pt 0 8pt 0;">${escapeHtml(parte.titulo)}</p>`
+  );
+  if (parte.subsections.length === 0) {
+    blocks.push(
+      `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;margin:0 0 10pt 0;">Sem alteração</p>`
+    );
+    return `<div>${blocks.join('')}</div>`;
+  }
+  if (parte.subtituloFixo) {
+    blocks.push(
+      `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;margin:6pt 0 8pt 0;">${escapeHtml(parte.subtituloFixo)}</p>`
+    );
+  }
+  for (const sub of parte.subsections) {
+    blocks.push(
+      `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;margin:6pt 0 8pt 0;">${escapeHtml(sub.letraLabel)}</p>`
+    );
+    for (const cat of sub.categories) {
+      if (cat.numeroLabel) {
+        blocks.push(
+          `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;margin:8pt 0 8pt 0;">${escapeHtml(cat.numeroLabel)}</p>`
+        );
+      }
+      for (const group of cat.groups) {
+        if (group.grupoTitulo) {
+          blocks.push(
+            `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;margin:10pt 0 8pt 0;">${escapeHtml(group.grupoTitulo)}</p>`
+          );
+        }
+        for (const item of group.items) {
+          const links = extractSeiLinksFromFormValues(item.formValues);
+          blocks.push(...renderParagraphsHtml(getItemEffectiveText(item), links));
+        }
+      }
+    }
+  }
+  return `<div>${blocks.join('')}</div>`;
 }
 
 export function assembleMinutaHtml(
@@ -745,14 +867,10 @@ export function assembleMinutaHtml(
             );
           }
           for (const item of group.items) {
-            const paragraphs = getItemEffectiveText(item).split(/\n\s*\n/);
-            for (const para of paragraphs) {
-              const clean = para.trim();
-              if (!clean) continue;
-              blocks.push(
-                `<p style="font-family:'Times New Roman',serif;font-size:10.5pt;text-align:justify;line-height:1.45;margin:0 0 8pt 0;">${escapeHtml(clean).replace(/\n/g, '<br/>')}</p>`
-              );
-            }
+            const links = extractSeiLinksFromFormValues(item.formValues);
+            blocks.push(
+              ...renderParagraphsHtml(getItemEffectiveText(item), links)
+            );
           }
         }
       }

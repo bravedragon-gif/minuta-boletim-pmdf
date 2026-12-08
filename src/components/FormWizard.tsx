@@ -4,18 +4,22 @@ import {
   ArrowRight,
   Award,
   Ban,
+  Cake,
   Calculator,
   Calendar,
   CalendarCheck2,
   CalendarClock,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  ExternalLink,
   FilePlus2,
   FileSpreadsheet,
   GraduationCap,
   HeartPulse,
+  Link2,
   RotateCcw,
   ScrollText,
   SlidersHorizontal,
@@ -24,6 +28,8 @@ import {
   Sun,
   User,
   UserCheck,
+  Wand2,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -53,6 +59,12 @@ import {
   formatDateBR,
   getCategoriaMilitar,
 } from '../utils/formatters';
+import {
+  buildSiblingSeiDocUrl,
+  extractDocNumberFromSeiUrl,
+  looksLikeUrl,
+  normalizeSeiUrl,
+} from '../utils/seiLinks';
 import { buildElogioTemplate } from '../utils/textGenerators';
 import { PersonnelAutocomplete } from './PersonnelAutocomplete';
 
@@ -109,6 +121,11 @@ const TIPO_CATEGORIES: TipoCategoryGroup[] = [
         value: 'Abono de Ponto Anual',
         icon: CalendarCheck2,
         subtitle: 'Concessão de dias',
+      },
+      {
+        value: 'Abono Natalício',
+        icon: Cake,
+        subtitle: 'Concessão de 01 dia',
       },
       {
         value: 'Reprogramação de Férias',
@@ -263,6 +280,246 @@ function TodayChip({ onSelect }: { onSelect: (iso: string) => void }) {
     >
       Hoje
     </button>
+  );
+}
+
+function SeiDocRow({
+  docId,
+  docLabel,
+  urlLabel,
+  required,
+  docValue,
+  urlValue,
+  docPlaceholder,
+  urlPlaceholder = 'Cole o link do SEI (opcional)',
+  docError,
+  urlError,
+  numeric = true,
+  siblingBaseUrl,
+  extraMiddle,
+  onChangePair,
+}: {
+  docId: string;
+  docLabel: string;
+  urlLabel: string;
+  required?: boolean;
+  docValue: string;
+  urlValue: string;
+  docPlaceholder: string;
+  urlPlaceholder?: string;
+  docError?: string;
+  urlError?: string;
+  numeric?: boolean;
+  siblingBaseUrl?: string;
+  extraMiddle?: React.ReactNode;
+  onChangePair: (nextDoc: string, nextUrl: string) => void;
+}) {
+  const validUrl = normalizeSeiUrl(urlValue);
+  const siblingSuggestion =
+    !urlValue.trim() && siblingBaseUrl
+      ? buildSiblingSeiDocUrl(siblingBaseUrl, docValue)
+      : null;
+
+  const handleDocInput = (raw: string) => {
+    if (looksLikeUrl(raw)) {
+      const trimmedUrl = raw.trim();
+      const extracted = extractDocNumberFromSeiUrl(trimmedUrl);
+      onChangePair(extracted ?? docValue, trimmedUrl);
+      return;
+    }
+    onChangePair(raw, urlValue);
+  };
+
+  const handleUrlInput = (raw: string) => {
+    const extracted = !docValue.trim() ? extractDocNumberFromSeiUrl(raw) : null;
+    onChangePair(extracted ?? docValue, raw);
+  };
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+      <div className={extraMiddle ? 'sm:col-span-4' : 'sm:col-span-4'}>
+        <Label htmlFor={docId} required={required}>
+          {docLabel}
+        </Label>
+        <input
+          id={docId}
+          type="text"
+          inputMode={numeric ? 'numeric' : 'text'}
+          value={docValue}
+          onChange={(e) => handleDocInput(e.target.value)}
+          placeholder={docPlaceholder}
+          className={INPUT_CLASS}
+        />
+        <FieldError message={docError} />
+      </div>
+
+      {extraMiddle && <div className="sm:col-span-3">{extraMiddle}</div>}
+
+      <div className={extraMiddle ? 'sm:col-span-5' : 'sm:col-span-8'}>
+        <Label
+          htmlFor={`${docId}Url`}
+          action={
+            validUrl ? (
+              <a
+                href={validUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors"
+                title="Abrir documento no SEI em nova aba"
+              >
+                <ExternalLink className="w-2.5 h-2.5" />
+                Abrir
+              </a>
+            ) : siblingSuggestion ? (
+              <button
+                type="button"
+                onClick={() => onChangePair(docValue, siblingSuggestion)}
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+                title="Gerar link usando o mesmo processo do requerimento"
+              >
+                <Wand2 className="w-2.5 h-2.5" />
+                Mesmo processo
+              </button>
+            ) : undefined
+          }
+        >
+          {urlLabel}
+        </Label>
+        <div className="relative">
+          <Link2
+            className={`w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+              validUrl
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-slate-400 dark:text-slate-500'
+            }`}
+          />
+          <input
+            id={`${docId}Url`}
+            type="url"
+            value={urlValue}
+            onChange={(e) => handleUrlInput(e.target.value)}
+            placeholder={urlPlaceholder}
+            className="w-full pl-8 pr-7 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs sm:text-sm text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+          />
+          {urlValue && (
+            <button
+              type="button"
+              onClick={() => onChangePair(docValue, '')}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              title="Limpar link"
+              aria-label="Limpar link"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <FieldError message={urlError} />
+      </div>
+    </div>
+  );
+}
+
+function SeiReqDefSection({
+  reqId,
+  reqValue,
+  reqUrl,
+  reqPlaceholder,
+  reqError,
+  reqUrlError,
+  onReqChange,
+  defDateId,
+  defDateValue,
+  onDefDateChange,
+  defId,
+  defRequired = true,
+  defValue,
+  defUrl,
+  defPlaceholder,
+  defError,
+  defUrlError,
+  onDefChange,
+}: {
+  reqId: string;
+  reqValue: string;
+  reqUrl: string;
+  reqPlaceholder: string;
+  reqError?: string;
+  reqUrlError?: string;
+  onReqChange: (doc: string, url: string) => void;
+  defDateId?: string;
+  defDateValue?: string;
+  onDefDateChange?: (iso: string) => void;
+  defId: string;
+  defRequired?: boolean;
+  defValue: string;
+  defUrl: string;
+  defPlaceholder: string;
+  defError?: string;
+  defUrlError?: string;
+  onDefChange: (doc: string, url: string) => void;
+}) {
+  return (
+    <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800 space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+          <Link2 className="w-3.5 h-3.5 text-indigo-500" />
+          Documentos SEI &amp; Hiperlinks
+        </span>
+        <span className="text-[11px] text-slate-400 dark:text-slate-500">
+          Cole o link do SEI para preencher o número automaticamente
+        </span>
+      </div>
+
+      <SeiDocRow
+        docId={reqId}
+        docLabel="Requerimento DOC SEI"
+        urlLabel="Link SEI (Requerimento)"
+        required
+        docValue={reqValue}
+        urlValue={reqUrl}
+        docPlaceholder={reqPlaceholder}
+        urlPlaceholder="http://sei.df.gov.br/... (opcional)"
+        docError={reqError}
+        urlError={reqUrlError}
+        onChangePair={onReqChange}
+      />
+
+      <div className="pt-3 border-t border-slate-200/70 dark:border-slate-800/80">
+        <SeiDocRow
+          docId={defId}
+          docLabel="Deferimento DOC SEI"
+          urlLabel="Link SEI (Deferimento)"
+          required={defRequired}
+          docValue={defValue}
+          urlValue={defUrl}
+          docPlaceholder={defPlaceholder}
+          urlPlaceholder="http://sei.df.gov.br/... (opcional)"
+          docError={defError}
+          urlError={defUrlError}
+          siblingBaseUrl={reqUrl}
+          extraMiddle={
+            defDateId && onDefDateChange ? (
+              <div>
+                <Label
+                  htmlFor={defDateId}
+                  action={<TodayChip onSelect={onDefDateChange} />}
+                >
+                  Data Deferim.
+                </Label>
+                <input
+                  id={defDateId}
+                  type="date"
+                  value={defDateValue ?? ''}
+                  onChange={(e) => onDefDateChange(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            ) : undefined
+          }
+          onChangePair={onDefChange}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -595,63 +852,38 @@ export function FormWizard({
         onApplyDays={(d) => onChange({ antecipacaoQuantosDias: d })}
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-        <div>
-          <Label htmlFor="antecipacaoReqDocSei" required>
-            Requerimento DOC SEI
-          </Label>
-          <input
-            id="antecipacaoReqDocSei"
-            type="text"
-            inputMode="numeric"
-            value={values.antecipacaoReqDocSei}
-            onChange={(e) =>
-              onChange({ antecipacaoReqDocSei: e.target.value })
-            }
-            placeholder="Ex.: 219677236"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={errors.antecipacaoReqDocSei} />
-        </div>
-
-        <div>
-          <Label
-            htmlFor="antecipacaoDataDeferimento"
-            action={
-              <TodayChip
-                onSelect={(iso) => onChange({ antecipacaoDataDeferimento: iso })}
-              />
-            }
-          >
-            Data Deferimento
-          </Label>
-          <input
-            id="antecipacaoDataDeferimento"
-            type="date"
-            value={values.antecipacaoDataDeferimento}
-            onChange={(e) =>
-              onChange({ antecipacaoDataDeferimento: e.target.value })
-            }
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div>
-          <Label htmlFor="antecipacaoDefDocSei">Deferimento DOC SEI</Label>
-          <input
-            id="antecipacaoDefDocSei"
-            type="text"
-            inputMode="numeric"
-            value={values.antecipacaoDefDocSei}
-            onChange={(e) =>
-              onChange({ antecipacaoDefDocSei: e.target.value })
-            }
-            placeholder="Ex.: 220079217"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={errors.antecipacaoDefDocSei} />
-        </div>
-      </div>
+      <SeiReqDefSection
+        reqId="antecipacaoReqDocSei"
+        reqValue={values.antecipacaoReqDocSei}
+        reqUrl={values.antecipacaoReqDocSeiUrl}
+        reqPlaceholder="Ex.: 219677236"
+        reqError={errors.antecipacaoReqDocSei}
+        reqUrlError={errors.antecipacaoReqDocSeiUrl}
+        onReqChange={(doc, url) =>
+          onChange({
+            antecipacaoReqDocSei: doc,
+            antecipacaoReqDocSeiUrl: url,
+          })
+        }
+        defDateId="antecipacaoDataDeferimento"
+        defDateValue={values.antecipacaoDataDeferimento}
+        onDefDateChange={(iso) =>
+          onChange({ antecipacaoDataDeferimento: iso })
+        }
+        defId="antecipacaoDefDocSei"
+        defRequired={false}
+        defValue={values.antecipacaoDefDocSei}
+        defUrl={values.antecipacaoDefDocSeiUrl}
+        defPlaceholder="Ex.: 220079217"
+        defError={errors.antecipacaoDefDocSei}
+        defUrlError={errors.antecipacaoDefDocSeiUrl}
+        onDefChange={(doc, url) =>
+          onChange({
+            antecipacaoDefDocSei: doc,
+            antecipacaoDefDocSeiUrl: url,
+          })
+        }
+      />
     </div>
   );
 
@@ -786,59 +1018,125 @@ export function FormWizard({
         />
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-        <div>
-          <Label htmlFor="abonoReqDocSei" required>
-            Requerimento DOC SEI
-          </Label>
-          <input
-            id="abonoReqDocSei"
-            type="text"
-            inputMode="numeric"
-            value={values.abonoReqDocSei}
-            onChange={(e) => onChange({ abonoReqDocSei: e.target.value })}
-            placeholder="Ex.: 219468558"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={errors.abonoReqDocSei} />
-        </div>
+      <SeiReqDefSection
+        reqId="abonoReqDocSei"
+        reqValue={values.abonoReqDocSei}
+        reqUrl={values.abonoReqDocSeiUrl}
+        reqPlaceholder="Ex.: 219468558"
+        reqError={errors.abonoReqDocSei}
+        reqUrlError={errors.abonoReqDocSeiUrl}
+        onReqChange={(doc, url) =>
+          onChange({ abonoReqDocSei: doc, abonoReqDocSeiUrl: url })
+        }
+        defDateId="abonoDataDeferimento"
+        defDateValue={values.abonoDataDeferimento}
+        onDefDateChange={(iso) => onChange({ abonoDataDeferimento: iso })}
+        defId="abonoDefDocSei"
+        defValue={values.abonoDefDocSei}
+        defUrl={values.abonoDefDocSeiUrl}
+        defPlaceholder="Ex.: 220364255"
+        defError={errors.abonoDefDocSei}
+        defUrlError={errors.abonoDefDocSeiUrl}
+        onDefChange={(doc, url) =>
+          onChange({ abonoDefDocSei: doc, abonoDefDocSeiUrl: url })
+        }
+      />
+    </div>
+  );
 
+  const renderAbonoNatalicioFields = () => (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <Label
-            htmlFor="abonoDataDeferimento"
+            htmlFor="abonoNatalicioAnoReferencia"
+            required
             action={
-              <TodayChip
-                onSelect={(iso) => onChange({ abonoDataDeferimento: iso })}
+              <QuickYearChips
+                currentValue={values.abonoNatalicioAnoReferencia}
+                onSelect={(y) =>
+                  onChange({ abonoNatalicioAnoReferencia: y })
+                }
               />
             }
           >
-            Data Deferimento
+            Exercício
           </Label>
           <input
-            id="abonoDataDeferimento"
-            type="date"
-            value={values.abonoDataDeferimento}
-            onChange={(e) => onChange({ abonoDataDeferimento: e.target.value })}
+            id="abonoNatalicioAnoReferencia"
+            type="text"
+            inputMode="numeric"
+            maxLength={4}
+            value={values.abonoNatalicioAnoReferencia}
+            onChange={(e) =>
+              onChange({ abonoNatalicioAnoReferencia: e.target.value })
+            }
+            placeholder="Ex.: 2026"
             className={INPUT_CLASS}
           />
+          <FieldError message={errors.abonoNatalicioAnoReferencia} />
         </div>
 
         <div>
-          <Label htmlFor="abonoDefDocSei" required>
-            Deferimento DOC SEI
+          <Label htmlFor="abonoNatalicioData" required>
+            Data do Gozo
           </Label>
           <input
-            id="abonoDefDocSei"
-            type="text"
-            inputMode="numeric"
-            value={values.abonoDefDocSei}
-            onChange={(e) => onChange({ abonoDefDocSei: e.target.value })}
-            placeholder="Ex.: 220364255"
+            id="abonoNatalicioData"
+            type="date"
+            value={values.abonoNatalicioData}
+            onChange={(e) =>
+              onChange({ abonoNatalicioData: e.target.value })
+            }
             className={INPUT_CLASS}
           />
-          <FieldError message={errors.abonoDefDocSei} />
+          <FieldError message={errors.abonoNatalicioData} />
+        </div>
+
+        <div>
+          <Label htmlFor="abonoNatalicioQuantosDias">Quantos dias</Label>
+          <input
+            id="abonoNatalicioQuantosDias"
+            type="text"
+            value="01 (um) dia"
+            readOnly
+            disabled
+            className={`${INPUT_CLASS} bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 cursor-not-allowed font-medium`}
+          />
         </div>
       </div>
+
+      <SeiReqDefSection
+        reqId="abonoNatalicioReqDocSei"
+        reqValue={values.abonoNatalicioReqDocSei}
+        reqUrl={values.abonoNatalicioReqDocSeiUrl}
+        reqPlaceholder="Ex.: 245416382"
+        reqError={errors.abonoNatalicioReqDocSei}
+        reqUrlError={errors.abonoNatalicioReqDocSeiUrl}
+        onReqChange={(doc, url) =>
+          onChange({
+            abonoNatalicioReqDocSei: doc,
+            abonoNatalicioReqDocSeiUrl: url,
+          })
+        }
+        defDateId="abonoNatalicioDataDeferimento"
+        defDateValue={values.abonoNatalicioDataDeferimento}
+        onDefDateChange={(iso) =>
+          onChange({ abonoNatalicioDataDeferimento: iso })
+        }
+        defId="abonoNatalicioDefDocSei"
+        defValue={values.abonoNatalicioDefDocSei}
+        defUrl={values.abonoNatalicioDefDocSeiUrl}
+        defPlaceholder="Ex.: 220364255"
+        defError={errors.abonoNatalicioDefDocSei}
+        defUrlError={errors.abonoNatalicioDefDocSeiUrl}
+        onDefChange={(doc, url) =>
+          onChange({
+            abonoNatalicioDefDocSei: doc,
+            abonoNatalicioDefDocSeiUrl: url,
+          })
+        }
+      />
     </div>
   );
 
@@ -980,67 +1278,37 @@ export function FormWizard({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
-        <div>
-          <Label htmlFor="reprogramacaoReqDocSei" required>
-            Requerimento DOC SEI
-          </Label>
-          <input
-            id="reprogramacaoReqDocSei"
-            type="text"
-            inputMode="numeric"
-            value={values.reprogramacaoReqDocSei}
-            onChange={(e) =>
-              onChange({ reprogramacaoReqDocSei: e.target.value })
-            }
-            placeholder="Ex.: 220213952"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={errors.reprogramacaoReqDocSei} />
-        </div>
-
-        <div>
-          <Label
-            htmlFor="reprogramacaoDataDeferimento"
-            action={
-              <TodayChip
-                onSelect={(iso) =>
-                  onChange({ reprogramacaoDataDeferimento: iso })
-                }
-              />
-            }
-          >
-            Data Deferimento
-          </Label>
-          <input
-            id="reprogramacaoDataDeferimento"
-            type="date"
-            value={values.reprogramacaoDataDeferimento}
-            onChange={(e) =>
-              onChange({ reprogramacaoDataDeferimento: e.target.value })
-            }
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div>
-          <Label htmlFor="reprogramacaoDefDocSei" required>
-            Deferimento DOC SEI
-          </Label>
-          <input
-            id="reprogramacaoDefDocSei"
-            type="text"
-            inputMode="numeric"
-            value={values.reprogramacaoDefDocSei}
-            onChange={(e) =>
-              onChange({ reprogramacaoDefDocSei: e.target.value })
-            }
-            placeholder="Ex.: 220230288"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={errors.reprogramacaoDefDocSei} />
-        </div>
-      </div>
+      <SeiReqDefSection
+        reqId="reprogramacaoReqDocSei"
+        reqValue={values.reprogramacaoReqDocSei}
+        reqUrl={values.reprogramacaoReqDocSeiUrl}
+        reqPlaceholder="Ex.: 220213952"
+        reqError={errors.reprogramacaoReqDocSei}
+        reqUrlError={errors.reprogramacaoReqDocSeiUrl}
+        onReqChange={(doc, url) =>
+          onChange({
+            reprogramacaoReqDocSei: doc,
+            reprogramacaoReqDocSeiUrl: url,
+          })
+        }
+        defDateId="reprogramacaoDataDeferimento"
+        defDateValue={values.reprogramacaoDataDeferimento}
+        onDefDateChange={(iso) =>
+          onChange({ reprogramacaoDataDeferimento: iso })
+        }
+        defId="reprogramacaoDefDocSei"
+        defValue={values.reprogramacaoDefDocSei}
+        defUrl={values.reprogramacaoDefDocSeiUrl}
+        defPlaceholder="Ex.: 220230288"
+        defError={errors.reprogramacaoDefDocSei}
+        defUrlError={errors.reprogramacaoDefDocSeiUrl}
+        onDefChange={(doc, url) =>
+          onChange({
+            reprogramacaoDefDocSei: doc,
+            reprogramacaoDefDocSeiUrl: url,
+          })
+        }
+      />
     </div>
   );
 
@@ -1218,29 +1486,48 @@ export function FormWizard({
                     )}
                   </div>
 
-                  {/* Toggle rápido de gênero no card compacto */}
-                  <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+                  {/* Toggle rápido de gênero + limpar policial */}
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => onChange({ genero: 'M' })}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
+                          values.genero === 'M'
+                            ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        Masc.
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onChange({ genero: 'F' })}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
+                          values.genero === 'F'
+                            ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        Fem.
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => onChange({ genero: 'M' })}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
-                        values.genero === 'M'
-                          ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
+                      onClick={() =>
+                        onChange({
+                          postoGraduacao: '',
+                          quadro: '',
+                          genero: 'M',
+                          nomeRequerente: '',
+                          matricula: '',
+                        })
+                      }
+                      className="p-1 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                      title="Limpar policial selecionado"
+                      aria-label="Limpar policial selecionado"
                     >
-                      Masc.
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChange({ genero: 'F' })}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition-colors ${
-                        values.genero === 'F'
-                          ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                          : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      Fem.
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1382,7 +1669,7 @@ export function FormWizard({
                             >
                               <Icon className="w-4 h-4" />
                             </div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <div
                                 className={`text-xs font-bold leading-tight truncate ${
                                   selected
@@ -1396,6 +1683,11 @@ export function FormWizard({
                                 {subtitle}
                               </div>
                             </div>
+                            {selected && (
+                              <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                                <Check className="w-3 h-3" />
+                              </span>
+                            )}
                           </button>
                         );
                       })}
@@ -1451,6 +1743,9 @@ export function FormWizard({
             {/* 2. ABONO DE PONTO ANUAL */}
             {section === 'abono' && renderAbonoFields()}
 
+            {/* 2B. ABONO NATALÍCIO */}
+            {section === 'abono_natalicio' && renderAbonoNatalicioFields()}
+
             {/* 3. REPROGRAMAÇÃO DE FÉRIAS */}
             {section === 'reprogramacao' && renderReprogramacaoFields()}
 
@@ -1459,7 +1754,7 @@ export function FormWizard({
               <div className="space-y-5">
                 <div>
                   <Label required>Objeto do Requerimento</Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {TIPOS_REQUERIMENTO.map((opt) => (
                       <button
                         key={opt}
@@ -1487,6 +1782,8 @@ export function FormWizard({
                     {values.requerimentoTipo === 'Antecipação de Férias' &&
                       renderAntecipacaoFields()}
                     {values.requerimentoTipo === 'Abono' && renderAbonoFields()}
+                    {values.requerimentoTipo === 'Abono Natalício' &&
+                      renderAbonoNatalicioFields()}
                     {values.requerimentoTipo === 'Reprogramação de Férias' &&
                       renderReprogramacaoFields()}
                   </div>
@@ -1569,21 +1866,23 @@ export function FormWizard({
                   onApplyDays={(d) => onChange({ dispensaQuantosDias: d })}
                 />
 
-                <div>
-                  <Label htmlFor="dispensaDocSei" required>
-                    DOC / Processo SEI
-                  </Label>
-                  <input
-                    id="dispensaDocSei"
-                    type="text"
-                    value={values.dispensaDocSei}
-                    onChange={(e) =>
-                      onChange({ dispensaDocSei: e.target.value })
+                <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800">
+                  <SeiDocRow
+                    docId="dispensaDocSei"
+                    docLabel="DOC / Processo SEI"
+                    urlLabel="Link SEI (opcional)"
+                    required
+                    numeric={false}
+                    docValue={values.dispensaDocSei}
+                    urlValue={values.dispensaDocSeiUrl}
+                    docPlaceholder="Ex.: 219140204"
+                    urlPlaceholder="http://sei.df.gov.br/... (opcional)"
+                    docError={errors.dispensaDocSei}
+                    urlError={errors.dispensaDocSeiUrl}
+                    onChangePair={(doc, url) =>
+                      onChange({ dispensaDocSei: doc, dispensaDocSeiUrl: url })
                     }
-                    placeholder="Ex.: 219140204"
-                    className={INPUT_CLASS}
                   />
-                  <FieldError message={errors.dispensaDocSei} />
                 </div>
 
                 <div>
@@ -1679,21 +1978,23 @@ export function FormWizard({
                   onApplyDays={(d) => onChange({ ltspQuantosDias: d })}
                 />
 
-                <div>
-                  <Label htmlFor="ltspProcessoSei" required>
-                    Processo / DOC SEI
-                  </Label>
-                  <input
-                    id="ltspProcessoSei"
-                    type="text"
-                    value={values.ltspProcessoSei}
-                    onChange={(e) =>
-                      onChange({ ltspProcessoSei: e.target.value })
+                <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/60 border border-slate-200/90 dark:border-slate-800">
+                  <SeiDocRow
+                    docId="ltspProcessoSei"
+                    docLabel="Processo / DOC SEI"
+                    urlLabel="Link SEI (opcional)"
+                    required
+                    numeric={false}
+                    docValue={values.ltspProcessoSei}
+                    urlValue={values.ltspProcessoSeiUrl}
+                    docPlaceholder="Ex.: 00054-00012345/2026-00"
+                    urlPlaceholder="http://sei.df.gov.br/... (opcional)"
+                    docError={errors.ltspProcessoSei}
+                    urlError={errors.ltspProcessoSeiUrl}
+                    onChangePair={(doc, url) =>
+                      onChange({ ltspProcessoSei: doc, ltspProcessoSeiUrl: url })
                     }
-                    placeholder="Ex.: 00054-00012345/2026-00"
-                    className={INPUT_CLASS}
                   />
-                  <FieldError message={errors.ltspProcessoSei} />
                 </div>
               </div>
             )}
@@ -2054,42 +2355,26 @@ export function FormWizard({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="cursoReqDocSei" required>
-                      Requerimento DOC SEI
-                    </Label>
-                    <input
-                      id="cursoReqDocSei"
-                      type="text"
-                      inputMode="numeric"
-                      value={values.cursoReqDocSei}
-                      onChange={(e) =>
-                        onChange({ cursoReqDocSei: e.target.value })
-                      }
-                      placeholder="Somente número"
-                      className={INPUT_CLASS}
-                    />
-                    <FieldError message={errors.cursoReqDocSei} />
-                  </div>
-                  <div>
-                    <Label htmlFor="cursoDefDocSei" required>
-                      Deferimento DOC SEI
-                    </Label>
-                    <input
-                      id="cursoDefDocSei"
-                      type="text"
-                      inputMode="numeric"
-                      value={values.cursoDefDocSei}
-                      onChange={(e) =>
-                        onChange({ cursoDefDocSei: e.target.value })
-                      }
-                      placeholder="Número maior que 0"
-                      className={INPUT_CLASS}
-                    />
-                    <FieldError message={errors.cursoDefDocSei} />
-                  </div>
-                </div>
+                <SeiReqDefSection
+                  reqId="cursoReqDocSei"
+                  reqValue={values.cursoReqDocSei}
+                  reqUrl={values.cursoReqDocSeiUrl}
+                  reqPlaceholder="Somente número"
+                  reqError={errors.cursoReqDocSei}
+                  reqUrlError={errors.cursoReqDocSeiUrl}
+                  onReqChange={(doc, url) =>
+                    onChange({ cursoReqDocSei: doc, cursoReqDocSeiUrl: url })
+                  }
+                  defId="cursoDefDocSei"
+                  defValue={values.cursoDefDocSei}
+                  defUrl={values.cursoDefDocSeiUrl}
+                  defPlaceholder="Número maior que 0"
+                  defError={errors.cursoDefDocSei}
+                  defUrlError={errors.cursoDefDocSeiUrl}
+                  onDefChange={(doc, url) =>
+                    onChange({ cursoDefDocSei: doc, cursoDefDocSeiUrl: url })
+                  }
+                />
               </div>
             )}
 
@@ -2137,12 +2422,22 @@ export function FormWizard({
               <div className="space-y-4">
                 <div>
                   <Label required>Requerimento a cancelar</Label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {TIPOS_CANCELAMENTO.map((opt) => (
                       <button
                         key={opt}
                         type="button"
-                        onClick={() => onChange({ cancelamentoRequerimento: opt })}
+                        onClick={() =>
+                          onChange(
+                            opt === 'Abono Natalício'
+                              ? {
+                                  cancelamentoRequerimento: opt,
+                                  cancelamentoQuantosDias: '1',
+                                  cancelamentoDataTermino: '',
+                                }
+                              : { cancelamentoRequerimento: opt }
+                          )
+                        }
                         className={`px-3 py-2.5 rounded-xl text-xs sm:text-sm font-medium border transition-all ${
                           values.cancelamentoRequerimento === opt
                             ? 'bg-indigo-600 text-white border-indigo-600'
@@ -2287,6 +2582,39 @@ export function FormWizard({
                           </option>
                         ))}
                       </select>
+                    </div>
+                  </div>
+                ) : values.cancelamentoRequerimento === 'Abono Natalício' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div>
+                      <Label htmlFor="cancelamentoQuantosDias">
+                        Quantos dias
+                      </Label>
+                      <input
+                        id="cancelamentoQuantosDias"
+                        type="text"
+                        value="01 (um) dia"
+                        readOnly
+                        disabled
+                        className={`${INPUT_CLASS} bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400 cursor-not-allowed font-medium`}
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="cancelamentoDataInicio">
+                        Data do Abono (opcional)
+                      </Label>
+                      <input
+                        id="cancelamentoDataInicio"
+                        type="date"
+                        value={values.cancelamentoDataInicio}
+                        onChange={(e) =>
+                          onChange({
+                            cancelamentoDataInicio: e.target.value,
+                            cancelamentoDataTermino: '',
+                          })
+                        }
+                        className={INPUT_CLASS}
+                      />
                     </div>
                   </div>
                 ) : (
