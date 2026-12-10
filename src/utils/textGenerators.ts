@@ -345,12 +345,21 @@ function generateActCoreFromForm(values: FormValues): GeneratedActCore {
         ? tipoLicenca
         : `Licença ${tipoLicenca}`;
 
+      const iniciouGozo =
+        values.licencaTipo === 'Paternidade' ||
+        values.licencaTipo === 'Maternidade' ||
+        values.licencaTipo === 'Luto';
+
+      const texto = iniciouGozo
+        ? `${idMatr}, iniciou o gozo de ${nomeLicenca}, no período de ${periodo}, nos termos da legislação vigente.`
+        : `${idMatr}, concedida ${nomeLicenca}, no período de ${periodo}, nos termos da legislação vigente.`;
+
       return {
         parte: 3,
         subsecao: 'Licenças',
         grupoTitulo: nomeLicenca.toUpperCase(),
         categoriaMilitar: categoriaAuto,
-        texto: `${idMatr}, concedida ${nomeLicenca}, no período de ${periodo}, nos termos da legislação vigente.`,
+        texto,
       };
     }
 
